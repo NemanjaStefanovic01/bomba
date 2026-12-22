@@ -35,9 +35,6 @@ describe('prepoznavanje odgovora', () => {
     ['reke', 'drina', 'Drina'],
     ['reke', 'velika morava', 'Morava'],
     ['reke', 'amazon', 'netacno'],
-    ['jugoslovenski-filmovi', 'ko to tamo pjeva', 'Ko to tamo peva'],
-    ['jugoslovenski-filmovi', 'maratonci', 'Maratonci trče počasni krug'],
-    ['jugoslovenski-filmovi', 'titanik', 'netacno'],
     ['pevaci', 'balasevic', 'Đorđe Balašević'],
     ['pevaci', 'djordje balasevic', 'Đorđe Balašević'],
     ['pevaci', 'Цеца', 'Ceca'],
@@ -45,10 +42,30 @@ describe('prepoznavanje odgovora', () => {
     ['bendovi', 'riblja corba', 'Riblja čorba'],
     ['bendovi', 'sars', 'S.A.R.S.'],
     ['bendovi', 'metallica', 'netacno'],
-    ['reprezentativci', 'modric', 'Luka Modrić'],
-    ['reprezentativci', 'djeko', 'netacno'],
-    ['reprezentativci', 'dzeko', 'Edin Džeko'],
-    ['reprezentativci', 'messi', 'netacno'],
+    ['oskar', 'kum', 'The Godfather'],
+    ['oskar', 'Гладијатор', 'Gladiator'],
+    ['oskar', 'sindlerova lista', "Schindler's List"],
+    ['oskar', 'maratonci', 'netacno'],
+    ['liga-sampiona', 'zvezda', 'Crvena zvezda'],
+    ['liga-sampiona', 'milan', 'Milan'],
+    ['liga-sampiona', 'inter', 'Inter Milan'],
+    ['liga-sampiona', 'mancester siti', 'Manchester City'],
+    ['liga-sampiona', 'radnicki nis', 'netacno'],
+    ['evroliga', 'partizan', 'Partizan'],
+    ['evroliga', 'makabi', 'Maccabi Tel Aviv'],
+    ['evroliga', 'lakers', 'netacno'],
+    ['spotify', 'blinding lights', 'Blinding Lights'],
+    ['spotify', 'the weeknd blinding lights', 'Blinding Lights'],
+    ['spotify', 'despacito 2', 'netacno'],
+    ['sirevi', 'mozzarella', 'Mocarela'],
+    ['sirevi', 'camembert', 'Kamember'],
+    ['sirevi', 'kačkavalj', 'Kačkavalj'],
+    ['sirevi', 'sunka', 'netacno'],
+    ['alkoholna-pica', 'sljivovica', 'Šljivovica'],
+    ['alkoholna-pica', 'mojito', 'Mohito'],
+    ['alkoholna-pica', 'виски', 'Viski'],
+    ['alkoholna-pica', 'koka kola', 'netacno'],
+    ['alkoholna-pica', 'voda', 'netacno'],
   ])('%s: %s -> %s', (kat, unos, ocekivano) => expect(nadji(kat, unos)).toBe(ocekivano))
 
   it('ćirilica, kvačice, đ/dj i ijekavica daju isti ključ', () => {
@@ -59,7 +76,7 @@ describe('prepoznavanje odgovora', () => {
 })
 
 describe('kategorije', () => {
-  it('ima ih deset', () => expect(KATEGORIJE).toHaveLength(10))
+  it('ima ih četrnaest', () => expect(KATEGORIJE).toHaveLength(14))
   it.each(KATEGORIJE.map((k) => [k.id, k] as const))('%s je ispravna', (_, k) => {
     expect(k.odgovori.length).toBeGreaterThanOrEqual(50)
     const i = napraviIndeks(k)

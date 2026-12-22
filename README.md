@@ -42,8 +42,10 @@ Svaki JSON u `src/kategorije` automatski ulazi u igru:
 - Ćirilica, kvačice, đ/dj, ijekavica i sitne greške ne idu u sinonime, to rešava `src/game/tekst.ts`.
 - `"prezime": true` na nivou kategorije priznaje i samo prezime.
 - `poznat` odgovori se prikazuju kao primeri posle eksplozije.
-- `npm run kategorije` ponovo pravi postojećih deset iz Wikidate i ručnih spiskova u `scripts/poznati.mjs`,
+- `npm run kategorije` ponovo pravi postojeće kategorije iz Wikidate, Wikipedije i ručnih spiskova u `scripts/poznati.mjs`,
   pa ručne izmene tih JSON fajlova nestaju. Ispravke zato upisuj u `poznati.mjs`.
+
+- Izvor svake kategorije piše u njenom JSON-u, u polju `izvor`. Liste sa Wikipedije su pod licencom CC BY-SA 4.0.
 
 ## Raspored koda
 

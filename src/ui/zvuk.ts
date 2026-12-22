@@ -33,7 +33,12 @@ export const zvuk = {
   kucaj: (hitno: boolean) => ton(hitno ? 1250 : 850, 0.05, 0.05),
   bacanje: () => ton(260, 0.22, 0.12, 'sine', 760),
   greska: () => ton(190, 0.18, 0.09, 'sawtooth', 110),
-  tvojPotez: () => (ton(660, 0.1, 0.1, 'triangle'), ton(880, 0.16, 0.1, 'triangle', 880, 0.1)),
+  /** Tri uzlazna zvona, jača od ostalih zvukova da se čuju i kad ne gledaš u ekran. */
+  tvojPotez: () =>
+    [784, 988, 1319].forEach((f, i) => {
+      ton(f, i === 2 ? 0.5 : 0.18, 0.28, 'triangle', f, i * 0.11)
+      ton(f * 2, i === 2 ? 0.35 : 0.12, 0.09, 'sine', f * 2, i * 0.11)
+    }),
   zivot: () => [523, 659, 784, 1047].forEach((f, i) => ton(f, 0.16, 0.1, 'triangle', f, i * 0.08)),
   pobeda: () => [392, 523, 659, 784, 659, 1047].forEach((f, i) => ton(f, 0.22, 0.12, 'triangle', f, i * 0.13)),
   eksplozija() {

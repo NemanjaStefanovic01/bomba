@@ -91,7 +91,17 @@ h2 { font-size: 1.15rem; }
 .pitanje-red { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .pitanje h1 { font-size: clamp(1.15rem, 4.8vw, 1.6rem); line-height: 1.2; text-wrap: balance; }
 .sekunde { font: 400 1.9rem/1 'Rubik Mono One', sans-serif; min-width: 2.2ch; text-align: right; }
+/* Na tvom potezu diše samo okvir: crta ga poseban sloj, pa se sadržaj ne pomera. */
+.pitanje { position: relative; }
 .moj-potez .pitanje { border-color: var(--crvena); }
+.moj-potez .pitanje::before {
+  content: ''; position: absolute; inset: -9px; border: 6px solid var(--crvena); border-radius: 24px;
+  pointer-events: none; animation: dise 1.5s ease-in-out infinite;
+}
+@keyframes dise {
+  0%, 100% { inset: -3px; border-width: 3px; border-radius: 18px; }
+  50% { inset: -12px; border-width: 9px; border-radius: 27px; }
+}
 .moj-potez .sekunde { color: var(--crvena); }
 .odgovor { display: flex; gap: 8px; }
 .odgovor.trese { animation: ne .3s; }
@@ -148,6 +158,9 @@ h2 { font-size: 1.15rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+  /* Ovo pokazuje ko je na potezu, pa ostaje i uz isključene animacije, samo bez trešnje i okretanja. */
+  .moj-potez .pitanje::before { animation: dise 2s ease-in-out infinite !important; }
+  .let { transition-duration: .42s !important; }
 }
 
 /* Na niskim ekranima spisak odgovora (i dugme Priznaj) mora da stane. */

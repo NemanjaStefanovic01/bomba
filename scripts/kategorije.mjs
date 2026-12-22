@@ -14,6 +14,56 @@ const BEND = 'wd:Q215380 wd:Q5741069 wd:Q2088357 wd:Q9212979 wd:Q641066 wd:Q2163
 const DOMACI = `VALUES ?w { <https://sr.wikipedia.org/> <https://hr.wikipedia.org/> <https://bs.wikipedia.org/> <https://sh.wikipedia.org/> }
   ?clanak schema:about ?i; schema:isPartOf ?w.`
 
+// ---------- spiskovi sa engleske Wikipedije (CC BY-SA) ----------
+
+const bezOznaka = (s) =>
+  s.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, '').replace(/'{2,}/g, '').replace(/{{[^{}]*}}/g, '').trim()
+/** Prvi [[Naslov|tekst]] u redu. */
+const veza = (s) => {
+  const m = s.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/)
+  return m && m[1].trim() && { naslov: m[1].trim(), naziv: bezOznaka(m[2] ?? m[1]).replace(/\s*\([^)]*\)$/, '') }
+}
+
+function filmovi(t) {
+  return t.slice(t.indexOf('{|'), t.indexOf('== Statistics')).split(/\n\|-.*\n/).flatMap((red) => {
+    const celija = red.split('||')[0]
+    const m = celija.match(/{{sortname\|([^|}]*)\|([^|}]*)([^}]*)}}/i)
+    if (m) {
+      const naziv = `${m[1]} ${m[2]}`.trim()
+      const dab = m[3].match(/dab=([^|}]+)/)?.[1]
+      const cilj = m[3].match(/^\|([^|=]+)(?:\||$)/)?.[1]
+      return [{ naziv, naslov: cilj ?? (dab ? `${naziv} (${dab})` : naziv) }]
+    }
+    return veza(celija) ?? []
+  })
+}
+
+const ligaSampiona = (t) =>
+  t.slice(t.indexOf('==Performance=='), t.indexOf('==See also==')).split('\n').flatMap((red) => {
+    const m = red.match(/^\|\s*\d+\s*\|\|(.*)/)
+    const v = m && veza(m[1])
+    return v ? [{ ...v, tezina: Number(bezOznaka(m[1]).match(/\]\]\s*\((\d+)\)/)?.[1] ?? 0) }] : []
+  })
+
+const evroliga = (t) =>
+  t.slice(t.indexOf('===Finishing positions'), t.indexOf('==Records==')).split(/\n(?=! style="text-align:left"\|)/).slice(1)
+    .flatMap((red) => {
+      const v = veza(red.split('\n')[0])
+      return v ? [{ ...v, tezina: (red.match(/<!-- \d\d–\d\d/g) ?? []).length - (red.match(/Sort\|99/g) ?? []).length }] : []
+    })
+
+const pesme = (t) => {
+  const sve = t.slice(t.indexOf('== Most-streamed songs =='), t.indexOf('=== Notes ===')).split(/\n\|-.*\n/).flatMap((red) => {
+    const m = red.match(/! scope="row"\s*\|(.*)\n([\s\S]*)/)
+    const v = m && veza(m[1])
+    if (!v) return []
+    const izvodjac = veza(m[2])?.naziv
+    return [{ naziv: v.naziv, sinonimi: izvodjac ? [`${izvodjac} ${v.naziv}`, `${v.naziv} ${izvodjac}`] : [] }]
+  })
+  // Ista pesma ume da bude dvaput (dva snimka), a tabela da ima i koji red viška.
+  return [...new Map(sve.map((p) => [kljuc(p.naziv), p])).values()].slice(0, 100)
+}
+
 const KATEGORIJE = [
   {
     id: 'evropske-drzave',
@@ -47,11 +97,6 @@ const KATEGORIJE = [
     upit: `VALUES ?d { ${EX_YU} } ?i wdt:P17 ?d; wdt:P31 ?t. VALUES ?t { wd:Q4022 wd:Q47521 wd:Q55659167 } ${DOMACI}`,
   },
   {
-    id: 'jugoslovenski-filmovi',
-    pitanje: 'Jugoslovenski film',
-    upit: `VALUES ?d { wd:Q36704 wd:Q83286 } ?i wdt:P495 ?d; wdt:P31 wd:Q11424. ${DOMACI}`,
-  },
-  {
     id: 'pevaci',
     pitanje: 'Pevač ili pevačica sa prostora bivše Jugoslavije',
     prezime: true,
@@ -67,10 +112,48 @@ const KATEGORIJE = [
     ],
   },
   {
-    id: 'reprezentativci',
-    pitanje: 'Fudbaler koji je igrao za Jugoslaviju ili neku reprezentaciju bivše Jugoslavije',
-    prezime: true,
-    upit: `VALUES ?r { wd:Q182740 wd:Q134479 wd:Q181190 wd:Q189018 wd:Q188568 wd:Q172221 wd:Q188363 wd:Q1131732 } ?i wdt:P54 ?r; wdt:P31 wd:Q5; wdt:P21 wd:Q6581097. ${DOMACI}`,
+    id: 'oskar',
+    pitanje: 'Film koji je osvojio Oskara',
+    napomena: 'Bilo koja kategorija, i počasni Oskari',
+    stranica: 'List of Academy Award–winning films',
+    parsiraj: filmovi,
+  },
+  {
+    id: 'liga-sampiona',
+    pitanje: 'Fudbalski klub koji je igrao u Ligi šampiona',
+    napomena: 'Grupna ili ligaška faza, od sezone 1992/93.',
+    stranica: 'UEFA Champions League clubs performance comparison',
+    parsiraj: ligaSampiona,
+  },
+  {
+    id: 'evroliga',
+    pitanje: 'Košarkaški klub koji je igrao u Evroligi',
+    napomena: 'Od sezone 1999/2000.',
+    stranica: 'EuroLeague',
+    parsiraj: evroliga,
+  },
+  {
+    id: 'spotify',
+    pitanje: 'Jedna od 100 najslušanijih pesama na Spotify-ju',
+    napomena: `Stanje: ${new Date().toLocaleDateString('sr-Latn-RS', { month: 'long', year: 'numeric' })}`,
+    stranica: 'List of Spotify streaming records',
+    parsiraj: pesme,
+  },
+  {
+    id: 'sirevi',
+    pitanje: 'Vrsta sira',
+    skrati: true,
+    upit: `?t wdt:P279* wd:Q10943. ?i wdt:P31|wdt:P279 ?t; wikibase:sitelinks ?b. FILTER(?b > 2)`,
+  },
+  {
+    id: 'alkoholna-pica',
+    pitanje: 'Alkoholno piće',
+    napomena: 'Vrsta, koktel ili marka',
+    skrati: true,
+    upit: [
+      `?i wdt:P279+ wd:Q154; wikibase:sitelinks ?b. FILTER(?b > 3)`,
+      `VALUES ?t { wd:Q154 wd:Q134768 wd:Q15075508 wd:Q44 wd:Q282 wd:Q56139 wd:Q374 wd:Q281 } ?i wdt:P31 ?t; wikibase:sitelinks ?b. FILTER(?b > 3)`,
+    ],
   },
 ]
 
@@ -98,6 +181,8 @@ const JEZICI = ['sr-el', 'sr-latn', 'sr', 'sr-ec', 'sr-cyrl', 'sh', 'bs', 'hr', 
 const ZA_PRIKAZ = ['sr-el', 'sr-latn', 'sr', 'sr-ec', 'sr-cyrl', 'sh', 'bs', 'hr', 'mul', 'sl', 'en']
 const ocisti = (s) => cirilicaULatinicu(s).replace(/\s*\([^)]*\)/g, '').trim()
 
+// "Asiago PDO" -> "Asiago", "Gouda cheese" -> "Gouda"
+const bezSufiksa = (s) => s.replace(/ (PDO|PGI|DOCG?|AOC|cheese|\(DO\))$/i, '').trim()
 const bezPrefiksa = (s) => s.replace(/^(Opština|Općina|Grad|Gradska opština) (?=[A-ZČĆŠĐŽ])/i, '').trim()
 
 async function izWikidate(k) {
@@ -129,9 +214,14 @@ async function izWikidate(k) {
   for (const s of [...stavke.values()].sort((a, b) => b.n - a.n)) {
     const jezik = ZA_PRIKAZ.find((j) => s.nazivi[j])
     if (!jezik) continue
-    const naziv = bezPrefiksa(s.nazivi[jezik])
+    let naziv = bezPrefiksa(s.nazivi[jezik])
+    if (k.skrati) {
+      naziv = bezSufiksa(naziv)
+      naziv = naziv.charAt(0).toUpperCase() + naziv.slice(1)
+      for (const x of [...s.svi]) s.svi.add(bezSufiksa(x))
+    }
     const kl = kljuc(naziv)
-    if (!kl || /^Q\d+$/.test(naziv) || izbaceni.has(kl)) continue
+    if (!kl || /^Q\d+$/.test(naziv) || izbaceni.has(kl) || /(vino|pivo|wine|beer) (u|na|in) /i.test(naziv)) continue
     const cilj = poKljucu.get(kl) ?? { naziv, sinonimi: [], retkost: 0 }
     const vec = new Set([kl, ...cilj.sinonimi.map(kljuc)])
     for (const x of s.svi) {
@@ -146,10 +236,51 @@ async function izWikidate(k) {
   return [...poKljucu.values()]
 }
 
+async function saWikipedije(k) {
+  const r = await fetch(`https://en.wikipedia.org/w/index.php?action=raw&title=${encodeURIComponent(k.stranica)}`, {
+    headers: { 'User-Agent': 'category-builder/1.0' },
+  })
+  if (!r.ok) throw new Error(`Wikipedia ${r.status}`)
+  const stavke = k.parsiraj(await r.text())
+  // Prevodi i drugi nazivi stižu iz Wikidate, preko naslova članka.
+  const poNaslovu = new Map(stavke.filter((s) => s.naslov).map((s) => [s.naslov, s]))
+  const naslovi = [...poNaslovu.keys()]
+  for (let i = 0; i < naslovi.length; i += 250) {
+    const redovi = await sparql(`SELECT ?naslov ?l ?n WHERE {
+      VALUES ?naslov { ${naslovi.slice(i, i + 250).map((x) => JSON.stringify(x) + '@en').join(' ')} }
+      ?a schema:name ?naslov; schema:isPartOf <https://en.wikipedia.org/>; schema:about ?i.
+      ?i wikibase:sitelinks ?n; rdfs:label|skos:altLabel ?l.
+      FILTER(LANG(?l) IN (${JEZICI.map((j) => `"${j}"`).join(',')})) }`)
+    for (const x of redovi) {
+      const s = poNaslovu.get(x.naslov.value)
+      s.tezina ??= Number(x.n.value)
+      ;(s.sinonimi ??= []).push(ocisti(x.l.value))
+    }
+  }
+  const poKljucu = new Map()
+  for (const s of stavke.sort((a, b) => (b.tezina ?? 0) - (a.tezina ?? 0))) {
+    const kl = kljuc(s.naziv)
+    const cilj = poKljucu.get(kl) ?? { naziv: s.naziv, sinonimi: [], retkost: 0 }
+    cilj.sinonimi.push(...(s.sinonimi ?? []))
+    const bezClana = s.naziv.replace(/^(The|A|An) /, '')
+    if (bezClana !== s.naziv) cilj.sinonimi.push(bezClana)
+    const vec = new Set([kl])
+    cilj.sinonimi = cilj.sinonimi.filter((x) => kljuc(x).length > 1 && !vec.has(kljuc(x)) && vec.add(kljuc(x)))
+    poKljucu.set(kl, cilj)
+  }
+  return [...poKljucu.values()]
+}
+
 async function napravi(k) {
-  const stavke = k.spisak ? [] : await izWikidate(k)
+  const stavke = k.spisak ? [] : k.stranica ? await saWikipedije(k) : await izWikidate(k)
   stavke.forEach((s, i) => (s.retkost = Math.round(40 + (55 * i) / Math.max(1, stavke.length - 1))))
 
+  // Bez ručnog spiska poznatih, poznato je ono sa vrha izvora.
+  if (!k.spisak && !POZNATI[k.id])
+    stavke.forEach((s, i) => {
+      s.retkost = Math.round(5 + (90 * i) / Math.max(1, stavke.length - 1))
+      if (i < 40) s.poznat = true
+    })
   const poznati = k.spisak ?? POZNATI[k.id] ?? []
   const doKraja = k.spisak ? 95 : 35
   const nedostaju = []
@@ -157,8 +288,16 @@ async function napravi(k) {
     const [naziv, ...sinonimi] = red.split('|')
     const retkost = Math.round(5 + ((doKraja - 5) * i) / Math.max(1, poznati.length - 1))
     const kl = kljuc(naziv)
+    // Isti pojam može u izvoru da stoji pod našim i stranim imenom ("Kamember", "Camembert").
+    const moji = new Set([kl, ...sinonimi.map(kljuc)])
+    const isti = stavke.filter((x) => !x.poznat && moji.has(kljuc(x.naziv)))
     let s =
-      stavke.find((x) => kljuc(x.naziv) === kl) ?? stavke.find((x) => x.sinonimi.some((y) => kljuc(y) === kl))
+      isti.shift() ??
+      [...moji].map((m) => stavke.find((x) => !x.poznat && x.sinonimi.some((y) => kljuc(y) === m))).find(Boolean)
+    for (const x of isti) {
+      s.sinonimi.push(x.naziv, ...x.sinonimi)
+      stavke.splice(stavke.indexOf(x), 1)
+    }
     if (!s) {
       s = { naziv, sinonimi: [], retkost }
       stavke.push(s)
@@ -173,8 +312,8 @@ async function napravi(k) {
   })
   if (nedostaju.length) console.warn(`${k.id}: nema u Wikidati, dodato ručno -> ${nedostaju.join(', ')}`)
   const odgovori = stavke.sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr-Latn'))
-  const { upit, spisak, ...meta } = k
-  const zaglavlje = JSON.stringify({ ...meta, izvor: spisak ? 'Ručni spisak' : 'Wikidata (CC0) i ručni spisak' }, null, 2).slice(0, -2)
+  const { upit, spisak, stranica, parsiraj, skrati, ...meta } = k
+  const zaglavlje = JSON.stringify({ ...meta, izvor: spisak ? 'Ručni spisak' : stranica ? `Wikipedia (CC BY-SA 4.0): ${stranica}` : 'Wikidata (CC0) i ručni spisak' }, null, 2).slice(0, -2)
   await writeFile(
     new URL(`../src/kategorije/${k.id}.json`, import.meta.url),
     `${zaglavlje},\n  "odgovori": [\n${odgovori.map((o) => '    ' + JSON.stringify(o)).join(',\n')}\n  ]\n}\n`,
